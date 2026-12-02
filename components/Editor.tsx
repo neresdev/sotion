@@ -26,6 +26,7 @@ import {
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { SlashCommand } from "./SlashCommand";
+import { CodeBlock } from "./CodeBlock";
 
 function parseContent(raw: string) {
   try {
@@ -48,7 +49,9 @@ export default function Editor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
+        codeBlock: false,
       }),
+      CodeBlock,
       Underline,
       Link.configure({
         openOnClick: false,

@@ -4,7 +4,7 @@ import { getOrCreateFirstPage } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export default function Home() {
-  const page = getOrCreateFirstPage();
+export default async function Home() {
+  const page = await getOrCreateFirstPage();
   redirect(`/p/${page.id}`);
 }

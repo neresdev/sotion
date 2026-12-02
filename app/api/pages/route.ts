@@ -5,14 +5,15 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET() {
-  return NextResponse.json({ pages: listPages() });
+  const pages = await listPages();
+  return NextResponse.json({ pages });
 }
 
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
 
-    const page = createPage({
+    const page = await createPage({
       title: typeof body.title === "string" ? body.title : undefined,
       icon: typeof body.icon === "string" ? body.icon : null,
       parentId:

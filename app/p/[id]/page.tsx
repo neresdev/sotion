@@ -5,12 +5,13 @@ import PageEditor from "@/components/PageEditor";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export default function PageRoute({
+export default async function PageRoute({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const page = getPage(params.id);
+  const { id } = await params;
+  const page = await getPage(id);
 
   if (!page) {
     notFound();

@@ -1,7 +1,11 @@
 "use client";
 
 import { Extension, type Editor, type Range } from "@tiptap/core";
-import Suggestion from "@tiptap/suggestion";
+import Suggestion, {
+  type SuggestionKeyDownProps,
+  type SuggestionOptions,
+  type SuggestionProps,
+} from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
 import tippy, { type Instance } from "tippy.js";
 import SlashCommandList, { type CommandItem } from "./SlashCommandList";
@@ -43,7 +47,7 @@ export const SlashCommand = Extension.create({
           let popup: Instance[] = [];
 
           return {
-            onStart: (props: any) => {
+            onStart: (props: SuggestionProps<CommandItem, CommandItem>) => {
               component = new ReactRenderer(SlashCommandList, {
                 props,
                 editor: props.editor,
@@ -52,7 +56,8 @@ export const SlashCommand = Extension.create({
               if (!props.clientRect) return;
 
               popup = tippy("body", {
-                getReferenceClientRect: props.clientRect as any,
+                getReferenceClientRect:
+                  props.clientRect as () => DOMRect,
                 appendTo: () => document.body,
                 content: component.element,
                 showOnCreate: true,
@@ -64,23 +69,26 @@ export const SlashCommand = Extension.create({
                 offset: [0, 8],
               });
             },
-            onUpdate: (props: any) => {
+            onUpdate: (props: SuggestionProps<CommandItem, CommandItem>) => {
               component?.updateProps(props);
 
               if (!props.clientRect) return;
 
               popup[0]?.setProps({
-                getReferenceClientRect: props.clientRect as any,
+                getReferenceClientRect:
+                  props.clientRect as () => DOMRect,
               });
             },
-            onKeyDown: (props: any) => {
+            onKeyDown: (props: SuggestionKeyDownProps) => {
               if (props.event.key === "Escape") {
                 popup[0]?.hide();
                 return true;
               }
 
               const list = component?.ref as
-                | { onKeyDown?: (value: any) => boolean }
+                | {
+                    onKeyDown?: (value: SuggestionKeyDownProps) => boolean;
+                  }
                 | null
                 | undefined;
 
@@ -97,10 +105,15 @@ export const SlashCommand = Extension.create({
   },
 
   addProseMirrorPlugins() {
+    const suggestion = this.options.suggestion as Omit<
+      SuggestionOptions<CommandItem, CommandItem>,
+      "editor"
+    >;
+
     return [
       Suggestion({
+        ...suggestion,
         editor: this.editor,
-        ...(this.options.suggestion as any),
       }),
     ];
   },

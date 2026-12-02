@@ -15,6 +15,8 @@ Sotion is not affiliated with or endorsed by Notion.
 - **Nested pages** — build a tree of pages with expand/collapse and subpages.
 - **Block editor** — headings, paragraphs, bulleted/numbered lists, to-do lists,
   quotes, code blocks, dividers, links, and inline formatting.
+- **Syntax-highlighted code** — pick a language for each code block and the text
+  is highlighted automatically.
 - **Slash commands** — type `/` on an empty line to insert any block type.
 - **Autosave** — changes are saved automatically after a short debounce.
 - **Full-workspace search** — search titles and page content with `Ctrl+K`
@@ -28,11 +30,12 @@ Sotion is not affiliated with or endorsed by Notion.
 
 | Layer | Technology |
 | --- | --- |
-| Framework | [Next.js 14](https://nextjs.org/) (App Router) |
+| Framework | [Next.js 16](https://nextjs.org/) (App Router) |
 | Language | TypeScript |
 | Styling | Tailwind CSS + typography plugin |
 | Editor | [Tiptap 2](https://tiptap.dev/) (ProseMirror) |
-| Database | SQLite via `better-sqlite3` |
+| Database | Local SQLite file via `@libsql/client` (libSQL) |
+| Code highlighting | `lowlight` + `highlight.js` |
 | Icons | `lucide-react` |
 | Slash menu | `@tiptap/suggestion` + `tippy.js` |
 
@@ -40,7 +43,7 @@ Sotion is not affiliated with or endorsed by Notion.
 
 Requirements:
 
-- Node.js 20 or newer
+- Node.js 20.9 or newer
 - npm 10 or newer
 
 ```bash
@@ -62,8 +65,8 @@ make dev
 The first run creates `data/sotion.db` and seeds a welcome page and a nested
 "Getting started" page.
 
-If `better-sqlite3` has no prebuilt binary for your platform, `npm install` also
-needs a C++ toolchain and Python 3.
+The libSQL client ships prebuilt binaries, so no native build toolchain is
+required.
 
 ### Production
 
@@ -166,6 +169,7 @@ app/
   page.tsx                  Redirects to the first page
   globals.css               Tailwind and editor styles
 components/
+  CodeBlock.tsx             Code block node view and language picker
   Editor.tsx                Tiptap editor and formatting toolbar
   PageEditor.tsx            Title, breadcrumbs, autosave, delete
   Sidebar.tsx               Workspace navigation and search trigger
@@ -178,7 +182,7 @@ components/
   ThemeToggle.tsx           Light/dark toggle
   WorkspaceShell.tsx        Responsive app shell
 lib/
-  db.ts                     SQLite schema, queries, and seed data
+  db.ts                     libSQL schema, queries, and seed data
   types.ts                  Shared types
   tree.ts                   Tree and ancestor helpers
   pages-context.tsx         Client-side page store
@@ -188,7 +192,7 @@ lib/
 ## How it works
 
 1. The root route redirects to the first page.
-2. `app/p/[id]` loads the page from SQLite on the server and renders the editor.
+2. `app/p/[id]` loads the page from the local libSQL database on the server and renders the editor.
 3. The editor stores content as Tiptap JSON in the `pages.content` column.
 4. Client changes are debounced for 650 ms, then sent to `PATCH /api/pages/:id`.
 5. The sidebar keeps a flat page list in a React context and derives the tree

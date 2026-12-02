@@ -1,6 +1,11 @@
-import Database from "better-sqlite3";
+import {
+  createClient,
+  type Client,
+  type InValue,
+} from "@libsql/client";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import type {
   CreatePageInput,
@@ -21,6 +26,12 @@ type PageRow = {
   updated_at: string;
   deleted_at: string | null;
 };
+
+type DbGlobal = {
+  sotionClientPromise?: Promise<Client>;
+};
+
+const globalForDb = globalThis as unknown as DbGlobal;
 
 const EMPTY_DOC = JSON.stringify({
   type: "doc",
@@ -131,17 +142,13 @@ function welcomeContent() {
   };
 }
 
-const globalForDb = globalThis as unknown as {
-  sotionDb?: Database.Database;
-};
-
 function toSummary(row: PageRow): PageSummary {
   return {
     id: row.id,
     title: row.title,
     icon: row.icon,
     parentId: row.parent_id,
-    sortOrder: row.sort_order,
+    sortOrder: Number(row.sort_order),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -151,99 +158,113 @@ function toPage(row: PageRow): Page {
   return { ...toSummary(row), content: row.content };
 }
 
-function seed(db: Database.Database) {
-  const count = db
-    .prepare("SELECT COUNT(*) AS count FROM pages")
-    .get() as { count: number };
+function databaseUrl() {
+  const dbPath =
+    process.env.DATABASE_PATH ??
+    path.join(process.cwd(), "data", "sotion.db");
 
-  if (count.count > 0) return;
+  if (dbPath === ":memory:") return ":memory:";
+
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  return pathToFileURL(
+    path.resolve(/* turbopackIgnore: true */ dbPath)
+  ).href;
+}
+
+async function seed(client: Client) {
+  const result = await client.execute(
+    "SELECT COUNT(*) AS count FROM pages"
+  );
+  const count = Number(result.rows[0]?.count ?? 0);
+  if (count > 0) return;
 
   const now = new Date().toISOString();
   const welcomeId = randomUUID();
   const guideId = randomUUID();
 
-  const insert = db.prepare(
-    `INSERT INTO pages (id, title, icon, parent_id, content, sort_order, created_at, updated_at)
-     VALUES (@id, @title, @icon, @parentId, @content, @sortOrder, @createdAt, @updatedAt)`
-  );
-
-  const insertAll = db.transaction(() => {
-    insert.run({
-      id: welcomeId,
-      title: "Welcome to Sotion",
-      icon: "Sparkles",
-      parentId: null,
-      content: JSON.stringify(welcomeContent()),
-      sortOrder: 0,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    insert.run({
-      id: guideId,
-      title: "Getting started",
-      icon: "BookOpen",
-      parentId: welcomeId,
-      content: JSON.stringify({
-        type: "doc",
-        content: [
-          heading(1, "Getting started"),
-          paragraph(
-            "This page is nested under the welcome page. Use the + button next to any page in the sidebar to add a child page."
-          ),
-          heading(2, "Keyboard shortcuts"),
-          {
-            type: "bulletList",
+  await client.batch(
+    [
+      {
+        sql: `INSERT INTO pages (id, title, icon, parent_id, content, sort_order, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          welcomeId,
+          "Welcome to Sotion",
+          "Sparkles",
+          null,
+          JSON.stringify(welcomeContent()),
+          0,
+          now,
+          now,
+        ],
+      },
+      {
+        sql: `INSERT INTO pages (id, title, icon, parent_id, content, sort_order, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          guideId,
+          "Getting started",
+          "BookOpen",
+          welcomeId,
+          JSON.stringify({
+            type: "doc",
             content: [
+              heading(1, "Getting started"),
+              paragraph(
+                "This page is nested under the welcome page. Use the + button next to any page in the sidebar to add a child page."
+              ),
+              heading(2, "Keyboard shortcuts"),
               {
-                type: "listItem",
+                type: "bulletList",
                 content: [
-                  paragraph("Ctrl+K / Cmd+K — search all pages"),
-                ],
-              },
-              {
-                type: "listItem",
-                content: [paragraph("/ — open the block menu")],
-              },
-              {
-                type: "listItem",
-                content: [
-                  paragraph(
-                    "Ctrl+B, Ctrl+I, Ctrl+U — bold, italic, underline"
-                  ),
-                ],
-              },
-              {
-                type: "listItem",
-                content: [
-                  paragraph("Ctrl+Z / Ctrl+Shift+Z — undo and redo"),
+                  {
+                    type: "listItem",
+                    content: [
+                      paragraph("Ctrl+K / Cmd+K - search all pages"),
+                    ],
+                  },
+                  {
+                    type: "listItem",
+                    content: [paragraph("/ - open the block menu")],
+                  },
+                  {
+                    type: "listItem",
+                    content: [
+                      paragraph(
+                        "Ctrl+B, Ctrl+I, Ctrl+U - bold, italic, underline"
+                      ),
+                    ],
+                  },
+                  {
+                    type: "listItem",
+                    content: [
+                      paragraph("Ctrl+Z / Ctrl+Shift+Z - undo and redo"),
+                    ],
+                  },
                 ],
               },
             ],
-          },
+          }),
+          0,
+          now,
+          now,
         ],
-      }),
-      sortOrder: 0,
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
-
-  insertAll();
+      },
+    ],
+    "write"
+  );
 }
 
-function createDb() {
-  const dbPath =
-    process.env.DATABASE_PATH ??
-    path.join(process.cwd(), "data", "sotion.db");
+async function initDb(): Promise<Client> {
+  const client = createClient({
+    url: databaseUrl(),
+    timeout: 5000,
+  });
 
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  await client.execute("PRAGMA journal_mode = WAL");
+  await client.execute("PRAGMA foreign_keys = ON");
 
-  const db = new Database(dbPath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-
-  db.exec(`
+  await client.execute(`
     CREATE TABLE IF NOT EXISTS pages (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL DEFAULT 'Untitled',
@@ -254,96 +275,109 @@ function createDb() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       deleted_at TEXT
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_pages_parent ON pages(parent_id);
-    CREATE INDEX IF NOT EXISTS idx_pages_deleted ON pages(deleted_at);
-    CREATE INDEX IF NOT EXISTS idx_pages_updated ON pages(updated_at);
+    )
   `);
 
-  seed(db);
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_pages_parent ON pages(parent_id)"
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_pages_deleted ON pages(deleted_at)"
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_pages_updated ON pages(updated_at)"
+  );
 
-  return db;
+  await seed(client);
+
+  return client;
 }
 
-export const db: Database.Database =
-  globalForDb.sotionDb ?? createDb();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.sotionDb = db;
+function getDb(): Promise<Client> {
+  if (!globalForDb.sotionClientPromise) {
+    globalForDb.sotionClientPromise = initDb().catch((error) => {
+      globalForDb.sotionClientPromise = undefined;
+      throw error;
+    });
+  }
+  return globalForDb.sotionClientPromise;
 }
 
-export function listPages(): PageSummary[] {
-  const rows = db
-    .prepare(
-      `SELECT * FROM pages
-       WHERE deleted_at IS NULL
-       ORDER BY sort_order ASC, created_at ASC`
-    )
-    .all() as PageRow[];
+export async function listPages(): Promise<PageSummary[]> {
+  const client = await getDb();
+  const result = await client.execute(
+    `SELECT * FROM pages
+     WHERE deleted_at IS NULL
+     ORDER BY sort_order ASC, created_at ASC`
+  );
 
-  return rows.map(toSummary);
+  return result.rows.map((row) =>
+    toSummary(row as unknown as PageRow)
+  );
 }
 
-export function getPage(id: string): Page | null {
-  const row = db
-    .prepare("SELECT * FROM pages WHERE id = ? AND deleted_at IS NULL")
-    .get(id) as PageRow | undefined;
+export async function getPage(id: string): Promise<Page | null> {
+  const client = await getDb();
+  const result = await client.execute({
+    sql: "SELECT * FROM pages WHERE id = ? AND deleted_at IS NULL",
+    args: [id],
+  });
+  const row = result.rows[0];
 
-  return row ? toPage(row) : null;
+  return row ? toPage(row as unknown as PageRow) : null;
 }
 
-export function createPage(input: CreatePageInput = {}): Page {
+export async function createPage(
+  input: CreatePageInput = {}
+): Promise<Page> {
+  const client = await getDb();
   const now = new Date().toISOString();
   const id = randomUUID();
   const parentId = input.parentId ?? null;
 
-  const next = parentId
-    ? (db
-        .prepare(
-          `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next
-           FROM pages WHERE parent_id = ? AND deleted_at IS NULL`
-        )
-        .get(parentId) as { next: number })
-    : (db
-        .prepare(
-          `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next
-           FROM pages WHERE parent_id IS NULL AND deleted_at IS NULL`
-        )
-        .get() as { next: number });
+  const nextResult = parentId
+    ? await client.execute({
+        sql: `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next
+              FROM pages WHERE parent_id = ? AND deleted_at IS NULL`,
+        args: [parentId],
+      })
+    : await client.execute(
+        `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next
+         FROM pages WHERE parent_id IS NULL AND deleted_at IS NULL`
+      );
 
-  db.prepare(
-    `INSERT INTO pages (id, title, icon, parent_id, content, sort_order, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    input.title ?? "Untitled",
-    input.icon ?? null,
-    parentId,
-    input.content ?? EMPTY_DOC,
-    next.next,
-    now,
-    now
-  );
+  const next = Number(nextResult.rows[0]?.next ?? 0);
+  const title = input.title ?? "Untitled";
+  const icon = input.icon ?? null;
+  const content = input.content ?? EMPTY_DOC;
+
+  await client.execute({
+    sql: `INSERT INTO pages (id, title, icon, parent_id, content, sort_order, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [id, title, icon, parentId, content, next, now, now],
+  });
 
   return {
     id,
-    title: input.title ?? "Untitled",
-    icon: input.icon ?? null,
+    title,
+    icon,
     parentId,
-    sortOrder: next.next,
+    sortOrder: next,
     createdAt: now,
     updatedAt: now,
-    content: input.content ?? EMPTY_DOC,
+    content,
   };
 }
 
-export function updatePage(id: string, input: UpdatePageInput): Page | null {
-  const existing = getPage(id);
+export async function updatePage(
+  id: string,
+  input: UpdatePageInput
+): Promise<Page | null> {
+  const existing = await getPage(id);
   if (!existing) return null;
 
   const fields: string[] = [];
-  const values: unknown[] = [];
+  const values: InValue[] = [];
 
   if (input.title !== undefined) {
     fields.push("title = ?");
@@ -373,34 +407,41 @@ export function updatePage(id: string, input: UpdatePageInput): Page | null {
   values.push(updatedAt);
   values.push(id);
 
-  db.prepare(`UPDATE pages SET ${fields.join(", ")} WHERE id = ?`).run(
-    ...values
-  );
+  const client = await getDb();
+  await client.execute({
+    sql: `UPDATE pages SET ${fields.join(", ")} WHERE id = ?`,
+    args: values,
+  });
 
   return getPage(id);
 }
 
-export function deletePage(id: string): boolean {
+export async function deletePage(id: string): Promise<boolean> {
+  const client = await getDb();
   const now = new Date().toISOString();
-  const result = db
-    .prepare(
-      `WITH RECURSIVE descendants(id) AS (
-         SELECT id FROM pages WHERE id = ?
-         UNION ALL
-         SELECT p.id FROM pages p
-         JOIN descendants d ON p.parent_id = d.id
-       )
-       UPDATE pages SET deleted_at = ?
-       WHERE id IN (SELECT id FROM descendants)`
-    )
-    .run(id, now);
 
-  return result.changes > 0;
+  const result = await client.execute({
+    sql: `WITH RECURSIVE descendants(id) AS (
+            SELECT id FROM pages WHERE id = ?
+            UNION ALL
+            SELECT p.id FROM pages p
+            JOIN descendants d ON p.parent_id = d.id
+          )
+          UPDATE pages SET deleted_at = ?
+          WHERE id IN (SELECT id FROM descendants)`,
+    args: [id, now],
+  });
+
+  return result.rowsAffected > 0;
 }
 
 function extractText(node: unknown): string {
   if (!node || typeof node !== "object") return "";
-  const value = node as { type?: string; text?: string; content?: unknown[] };
+  const value = node as {
+    type?: string;
+    text?: string;
+    content?: unknown[];
+  };
   if (value.type === "text" && typeof value.text === "string") {
     return value.text;
   }
@@ -434,36 +475,44 @@ function makeSnippet(content: string, query: string): string {
   );
 }
 
-export function searchPages(query: string): SearchResult[] {
+export async function searchPages(
+  query: string
+): Promise<SearchResult[]> {
   const q = query.trim();
   if (!q) return [];
 
-  const rows = db
-    .prepare(
-      `SELECT * FROM pages
-       WHERE deleted_at IS NULL
-         AND (
-           instr(lower(title), lower(?)) > 0 OR
-           instr(lower(content), lower(?)) > 0
-         )
-       ORDER BY updated_at DESC
-       LIMIT 30`
-    )
-    .all(q, q) as PageRow[];
+  const client = await getDb();
+  const result = await client.execute({
+    sql: `SELECT * FROM pages
+          WHERE deleted_at IS NULL
+            AND (
+              instr(lower(title), lower(?)) > 0 OR
+              instr(lower(content), lower(?)) > 0
+            )
+          ORDER BY updated_at DESC
+          LIMIT 30`,
+    args: [q, q],
+  });
 
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    icon: row.icon,
-    snippet: makeSnippet(row.content, q),
-    updatedAt: row.updated_at,
-  }));
+  return result.rows.map((row) => {
+    const page = row as unknown as PageRow;
+    return {
+      id: page.id,
+      title: page.title,
+      icon: page.icon,
+      snippet: makeSnippet(page.content, q),
+      updatedAt: page.updated_at,
+    };
+  });
 }
 
-export function getOrCreateFirstPage(): Page {
-  const first = listPages()[0];
+export async function getOrCreateFirstPage(): Promise<Page> {
+  const first = (await listPages())[0];
+
   if (first) {
-    return getPage(first.id) ?? createPage({ title: "Untitled" });
+    const page = await getPage(first.id);
+    if (page) return page;
   }
+
   return createPage({ title: "Untitled" });
 }

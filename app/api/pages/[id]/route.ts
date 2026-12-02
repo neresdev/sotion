@@ -5,10 +5,12 @@ import type { UpdatePageInput } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-type RouteContext = { params: { id: string } };
+type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: RouteContext) {
-  const page = getPage(params.id);
+  const { id } = await params;
+  const page = await getPage(id);
+
   if (!page) {
     return NextResponse.json({ error: "Page not found" }, { status: 404 });
   }
@@ -17,6 +19,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
+    const { id } = await params;
     const body = await request.json();
     const input: UpdatePageInput = {};
 
@@ -32,7 +35,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       input.sortOrder = body.sortOrder;
     }
 
-    const page = updatePage(params.id, input);
+    const page = await updatePage(id, input);
     if (!page) {
       return NextResponse.json({ error: "Page not found" }, { status: 404 });
     }
@@ -48,7 +51,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 }
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
-  const deleted = deletePage(params.id);
+  const { id } = await params;
+  const deleted = await deletePage(id);
+
   if (!deleted) {
     return NextResponse.json({ error: "Page not found" }, { status: 404 });
   }
