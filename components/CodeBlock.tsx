@@ -93,6 +93,29 @@ export const CodeBlock = CodeBlockLowlight.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
   },
+
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      "Mod-a": ({ editor }) => {
+        const { selection } = editor.state;
+        const { $from } = selection;
+
+        if ($from.parent.type.name !== "codeBlock") {
+          return false;
+        }
+
+        const from = $from.start($from.depth);
+        const to = $from.end($from.depth);
+
+        return editor
+          .chain()
+          .setTextSelection({ from, to })
+          .scrollIntoView()
+          .run();
+      },
+    };
+  },
 }).configure({
   lowlight,
   defaultLanguage: "plaintext",

@@ -4,6 +4,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -26,10 +27,32 @@ type Props = {
 const SlashCommandList = forwardRef<unknown, Props>(
   ({ items, command }, ref) => {
     const [selected, setSelected] = useState(0);
+    const listRef = useRef<HTMLDivElement>(null);
+    const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
     useEffect(() => {
       setSelected(0);
     }, [items]);
+
+    useEffect(() => {
+      const list = listRef.current;
+      const item = itemRefs.current[selected];
+      if (!list || !item) return;
+
+      if (selected === 0) {
+        list.scrollTop = 0;
+        return;
+      }
+
+      const listRect = list.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+
+      if (itemRect.top < listRect.top) {
+        list.scrollTop += itemRect.top - listRect.top;
+      } else if (itemRect.bottom > listRect.bottom) {
+        list.scrollTop += itemRect.bottom - listRect.bottom;
+      }
+    }, [selected, items]);
 
     function select(index: number) {
       const item = items[index];
@@ -72,11 +95,14 @@ const SlashCommandList = forwardRef<unknown, Props>(
     }
 
     return (
-      <div className="slash-menu">
+      <div className="slash-menu" ref={listRef}>
         <p className="slash-menu-label">Blocks</p>
         {items.map((item, index) => (
           <button
             key={item.title}
+            ref={(element) => {
+              itemRefs.current[index] = element;
+            }}
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => select(index)}

@@ -268,6 +268,17 @@ body {
 .prose blockquote {
   border-left-width: 3px;
   font-style: normal;
+  quotes: none !important;
+}
+
+.prose blockquote p:first-of-type::before,
+.prose blockquote p:last-of-type::after {
+  content: none !important;
+}
+
+.ProseMirror blockquote p:first-of-type::before,
+.ProseMirror blockquote p:last-of-type::after {
+  content: none !important;
 }
 
 .slash-menu {
