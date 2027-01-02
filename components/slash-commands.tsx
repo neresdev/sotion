@@ -9,6 +9,7 @@ import {
   Pilcrow,
   Quote,
   SquareCode,
+  Table as TableIcon,
 } from "lucide-react";
 import type { CommandItem } from "./SlashCommandList";
 
@@ -150,6 +151,20 @@ export const COMMANDS: CommandItem[] = [
         .focus()
         .deleteRange(range)
         .setHorizontalRule()
+        .run();
+    },
+  },
+  {
+    title: "Table",
+    description: "Insert a table",
+    icon: <TableIcon size={16} />,
+    keywords: ["table", "grid", "spreadsheet", "rows", "columns"],
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
         .run();
     },
   },

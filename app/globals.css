@@ -281,6 +281,163 @@ body {
   content: none !important;
 }
 
+.ProseMirror .tableWrapper {
+  overflow-x: auto;
+  margin: 1rem 0;
+  padding-bottom: 2px;
+}
+
+.ProseMirror table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0;
+  overflow: hidden;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  position: relative;
+  border: 1px solid rgb(231 229 228);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  box-sizing: border-box;
+}
+
+.dark .ProseMirror th,
+.dark .ProseMirror td {
+  border-color: rgb(63 63 70);
+}
+
+.ProseMirror th {
+  background-color: rgb(245 245 244);
+  font-weight: 600;
+  text-align: left;
+}
+
+.dark .ProseMirror th {
+  background-color: rgb(39 39 42);
+}
+
+.ProseMirror th p,
+.ProseMirror td p {
+  margin: 0;
+}
+
+.ProseMirror th > :first-child,
+.ProseMirror td > :first-child {
+  margin-top: 0;
+}
+
+.ProseMirror th > :last-child,
+.ProseMirror td > :last-child {
+  margin-bottom: 0;
+}
+
+.ProseMirror td > ul,
+.ProseMirror td > ol,
+.ProseMirror th > ul,
+.ProseMirror th > ol {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.ProseMirror .selectedCell:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(99, 102, 241, 0.12);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dark .ProseMirror .selectedCell:after {
+  background: rgba(129, 140, 248, 0.22);
+}
+
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background-color: rgb(99 102 241);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+.ProseMirror .column-resize-dragging {
+  background-color: rgba(99, 102, 241, 0.06);
+}
+
+.ProseMirror :is(td, th)[data-bg="grey"] {
+  background-color: rgb(244 244 245);
+}
+
+.ProseMirror :is(td, th)[data-bg="red"] {
+  background-color: rgb(254 226 226);
+}
+
+.ProseMirror :is(td, th)[data-bg="orange"] {
+  background-color: rgb(255 237 213);
+}
+
+.ProseMirror :is(td, th)[data-bg="yellow"] {
+  background-color: rgb(254 249 195);
+}
+
+.ProseMirror :is(td, th)[data-bg="green"] {
+  background-color: rgb(220 252 231);
+}
+
+.ProseMirror :is(td, th)[data-bg="blue"] {
+  background-color: rgb(219 234 254);
+}
+
+.ProseMirror :is(td, th)[data-bg="purple"] {
+  background-color: rgb(243 232 255);
+}
+
+.ProseMirror :is(td, th)[data-bg="teal"] {
+  background-color: rgb(204 251 241);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="grey"] {
+  background-color: rgb(39 39 42);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="red"] {
+  background-color: rgb(69 26 26);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="orange"] {
+  background-color: rgb(67 41 17);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="yellow"] {
+  background-color: rgb(66 56 15);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="green"] {
+  background-color: rgb(22 60 38);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="blue"] {
+  background-color: rgb(23 45 76);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="purple"] {
+  background-color: rgb(50 30 74);
+}
+
+.dark .ProseMirror :is(td, th)[data-bg="teal"] {
+  background-color: rgb(17 62 58);
+}
+
 .slash-menu {
   width: 18rem;
   max-height: 19rem;

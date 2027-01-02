@@ -20,6 +20,7 @@ import {
   Redo2,
   SquareCode,
   Strikethrough,
+  Table2,
   Underline as UnderlineIcon,
   Undo2,
 } from "lucide-react";
@@ -27,6 +28,13 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { SlashCommand } from "./SlashCommand";
 import { CodeBlock } from "./CodeBlock";
+import {
+  ConfluenceTable,
+  TableCellWithBackground,
+  TableHeaderWithBackground,
+  TableRow,
+} from "./table/extensions";
+import TableControls from "./TableControls";
 
 function parseContent(raw: string) {
   try {
@@ -63,6 +71,14 @@ export default function Editor({
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
+      ConfluenceTable.configure({
+        resizable: true,
+        lastColumnResizable: true,
+        allowTableNodeSelection: false,
+      }),
+      TableRow,
+      TableHeaderWithBackground,
+      TableCellWithBackground,
       Placeholder.configure({
         placeholder: ({ node }) => {
           if (node.type.name === "heading") return "Heading";
@@ -95,6 +111,7 @@ export default function Editor({
       <div className="prose prose-stone mt-3 max-w-none dark:prose-invert">
         <EditorContent editor={editor} />
       </div>
+      <TableControls editor={editor} />
     </div>
   );
 }
@@ -201,6 +218,19 @@ function Toolbar({ editor }: { editor: TiptapEditor }) {
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
       >
         <SquareCode size={15} />
+      </ToolButton>
+      <ToolButton
+        label="Table"
+        active={editor.isActive("table")}
+        onClick={() =>
+          editor
+            .chain()
+            .focus()
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .run()
+        }
+      >
+        <Table2 size={15} />
       </ToolButton>
 
       <Divider />
